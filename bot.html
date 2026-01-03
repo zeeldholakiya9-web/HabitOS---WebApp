@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Habitos</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root{
+  --bg:#f2f2f7;
+  --card:rgba(255,255,255,.72);
+  --border:rgba(0,0,0,.06);
+  --text:#111;
+  --muted:#6e6e73;
+  --blue:#007aff;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:linear-gradient(#f7f7fb,#eaeaef);
+  font-family:-apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+  color:var(--text);
+}
+.app{
+  max-width:420px;
+  margin:auto;
+  padding-bottom:90px;
+}
+
+/* HEADER */
+header{
+  padding:24px 18px 12px;
+}
+h1{
+  font-size:28px;
+  margin:0;
+  font-weight:700;
+}
+.date{
+  font-size:14px;
+  color:var(--muted);
+}
+
+/* NAV */
+.nav{
+  display:flex;
+  gap:8px;
+  padding:8px 12px;
+}
+.nav button{
+  flex:1;
+  border:none;
+  background:transparent;
+  padding:10px;
+  font-size:14px;
+  color:var(--muted);
+  border-radius:10px;
+}
+.nav button.active{
+  background:#fff;
+  color:var(--blue);
+  box-shadow:0 2px 8px rgba(0,0,0,.06);
+}
+
+/* PAGES */
+.page{display:none}
+.page.active{
+  display:block;
+  animation:fade .35s ease;
+}
+@keyframes fade{
+  from{opacity:0;transform:translateY(6px)}
+  to{opacity:1}
+}
+
+/* CARD */
+.card{
+  margin:12px;
+  padding:16px;
+  border-radius:20px;
+  background:var(--card);
+  backdrop-filter:blur(18px);
+  -webkit-backdrop-filter:blur(18px);
+  border:1px solid var(--border);
+  box-shadow:0 10px 25px rgba(0,0,0,.08);
+}
+
+/* WIDGET */
+.widget{
+  display:flex;
+  justify-content:space-between;
+}
+.widget h2{
+  margin:0;
+  font-size:26px;
+}
+.widget span{
+  font-size:13px;
+  color:var(--muted);
+}
+
+/* HABITS */
+.habit{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:14px 0;
+  border-bottom:1px solid var(--border);
+}
+.habit:last-child{border:none}
+
+/* iOS TOGGLE */
+.switch{
+  position:relative;
+  width:46px;height:28px;
+}
+.switch input{display:none}
+.slider{
+  position:absolute;inset:0;
+  background:#e5e5ea;
+  border-radius:999px;
+  transition:.25s;
+}
+.slider:before{
+  content:"";
+  position:absolute;
+  height:22px;width:22px;
+  left:3px;top:3px;
+  background:white;
+  border-radius:50%;
+  box-shadow:0 2px 6px rgba(0,0,0,.25);
+  transition:.25s;
+}
+input:checked + .slider{
+  background:var(--blue);
+}
+input:checked + .slider:before{
+  transform:translateX(18px);
+}
+
+/* FOOTER */
+.footer{
+  position:fixed;
+  bottom:0;
+  width:100%;
+  max-width:420px;
+  padding:10px;
+  background:rgba(255,255,255,.85);
+  backdrop-filter:blur(20px);
+}
+.footer button{
+  width:100%;
+  border:none;
+  background:var(--blue);
+  color:white;
+  padding:16px;
+  border-radius:16px;
+  font-size:16px;
+  font-weight:600;
+}
+.footer button:active{
+  transform:scale(.97);
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<header>
+  <h1>Habitos</h1>
+  <div class="date" id="today"></div>
+</header>
+
+<div class="nav">
+  <button class="active" onclick="openPage('dash',this)">Today</button>
+  <button onclick="openPage('habits',this)">Habits</button>
+  <button onclick="openPage('stats',this)">Stats</button>
+</div>
+
+<!-- DASH -->
+<div id="dash" class="page active">
+  <div class="card widget">
+    <div>
+      <h2 id="todayPct">0%</h2>
+      <span>Completed</span>
+    </div>
+    <div>
+      <h2 id="streak">0🔥</h2>
+      <span>Streak</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <canvas id="trend" height="160"></canvas>
+  </div>
+</div>
+
+<!-- HABITS -->
+<div id="habits" class="page">
+  <div class="card" id="habitList"></div>
+</div>
+
+<!-- STATS -->
+<div id="stats" class="page">
+  <div class="card">
+    <canvas id="weekChart" height="160"></canvas>
+  </div>
+</div>
+
+</div>
+
+<div class="footer">
+  <button onclick="completeDay()">Complete Day</button>
+</div>
+
+<script>
+const habits=["Workout","Meditation","Reading","No Junk Food"];
+let state=JSON.parse(localStorage.getItem("habitos_ios"))||{
+  done:habits.map(()=>false),
+  streak:0,
+  history:[40,60,80,70,90,100,85]
+};
+
+/* iOS haptic */
+function haptic(ms){navigator.vibrate&&navigator.vibrate(ms)}
+
+/* NAV */
+function openPage(id,btn){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  haptic(10);
+}
+
+/* HABITS */
+function renderHabits(){
+  habitList.innerHTML="";
+  habits.forEach((h,i)=>{
+    habitList.innerHTML+=`
+    <div class="habit">
+      <span>${h}</span>
+      <label class="switch">
+        <input type="checkbox" ${state.done[i]?"checked":""}
+          onchange="toggle(${i},this.checked)">
+        <span class="slider"></span>
+      </label>
+    </div>`;
+  });
+}
+
+function toggle(i,v){
+  state.done[i]=v;
+  save();update();
+  haptic(15);
+}
+
+function completeDay(){
+  let pct=Math.round(state.done.filter(Boolean).length/habits.length*100);
+  state.history.push(pct);state.history.shift();
+  state.streak=pct===100?state.streak+1:0;
+  state.done=habits.map(()=>false);
+  save();renderHabits();update();
+  haptic(40);
+}
+
+function update(){
+  todayPct.innerText=Math.round(state.done.filter(Boolean).length/habits.length*100)+"%";
+  streak.innerText=state.streak+"🔥";
+  chart.data.datasets[0].data=[...state.history];
+  chart.update();
+}
+
+function save(){
+  localStorage.setItem("habitos_ios",JSON.stringify(state));
+}
+
+/* INIT */
+today.innerText=new Date().toDateString();
+renderHabits();update();
+
+const chart=new Chart(trend,{
+  type:"line",
+  data:{
+    labels:["M","T","W","T","F","S","S"],
+    datasets:[{
+      data:state.history,
+      borderColor:"#007aff",
+      backgroundColor:"rgba(0,122,255,.15)",
+      fill:true,
+      tension:.45
+    }]
+  },
+  options:{
+    plugins:{legend:{display:false}},
+    scales:{y:{display:false},x:{display:true}}
+  }
+});
+</script>
+</body>
+</html>
